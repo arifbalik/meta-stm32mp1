@@ -29,14 +29,58 @@ do_compile:prepend:stm32mp1() {
 	find ${UNPACKDIR} -maxdepth 1 -name '*.dts*' -exec install -m 0644 -t ${S}/fdts {} +
 }
 
-# a BL2 per boot device: the device is a compile-time choice, so each gets its own build directory
+# a BL2 per boot device: the device is a compile-time choice, so each gets its own build directory, and so does
+# the FIP's offset in a flash device (STM32MP_FIP_OFFSETS)
 do_compile:append:stm32mp1() {
 	for dev in ${STM32MP_BOOT_DEVICES}; do
 		lc=$(echo $dev | tr A-Z a-z)
-		oe_runmake -C ${S} BUILD_BASE=${B}/$lc STM32MP_$dev=1 all
+		offset=
+		for o in ${STM32MP_FIP_OFFSETS}; do
+			case $o in $dev:*) offset=STM32MP_FORCE_MTD_START_OFFSET=${o#*:} ;; esac
+		done
+		oe_runmake -C ${S} BUILD_BASE=${B}/$lc STM32MP_$dev=1 $offset all
 		install -m 0644 ${B}/$lc/${TFA_PLATFORM}/$(basename ${BUILD_DIR})/tf-a-${STM32MP_TFA_DT}.stm32 \
 			${BUILD_DIR}/tf-a-${STM32MP_TFA_DT}-$lc.stm32
 	done
 }
 
-FILES:${PN}:append:stm32mp1 = " ${FIRMWARE_DIR}/*.stm32"
+FILES:${PN}:append:stm32mp1 = " ${FIRMWARE_DIR}/*.stm32 ${FIRMWARE_DIR}/*.tsv"
+
+# a flash layout per boot device for U-Boot's stm32prog, to write the device over USB (docs/programming.md): one
+# line per partition (option, phase id, name, type, device, offset, file), the device numbered as U-Boot does (mmc0
+# the SD card, mmc1 the eMMC). U-Boot reads the first six columns, the file column says what to send. The two lines
+# with device "none" are what the boot ROM and BL2 load before U-Boot. The layer writes the SD card and eMMC
+# layouts; a flash device's layout must list the MTD partitions of the board's U-Boot device tree, so the board
+# brings it as flashlayout-<device>.tsv in SRC_URI (and can replace the layer's ones the same way).
+do_compile:append:stm32mp1() {
+	line() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$@"; }
+	for dev in ${STM32MP_BOOT_DEVICES}; do
+		lc=$(echo $dev | tr A-Z a-z)
+		bl2=tf-a-${STM32MP_TFA_DT}-$lc.stm32
+		wic="<image>-${MACHINE}.rootfs.wic"
+		if [ -e ${UNPACKDIR}/flashlayout-$lc.tsv ]; then
+			install -m 0644 ${UNPACKDIR}/flashlayout-$lc.tsv ${BUILD_DIR}/
+			continue
+		fi
+		case $dev in
+		SDMMC|EMMC) ;;
+		*) continue ;;
+		esac
+		{
+			line "#Opt" Id Name Type IP Offset Binary
+			line - 0x01 fsbl-boot Binary none 0x0 tf-a-${STM32MP_TFA_DT}-usb_programmer.stm32
+			line - 0x03 fip-boot FIP none 0x0 fip.bin
+			if [ $dev = SDMMC ]; then
+				line P 0x10 sdcard RawImage mmc0 0x0 "$wic"
+			else
+				line P 0x04 fsbl1 Binary mmc1 boot1 $bl2
+				line P 0x05 fsbl2 Binary mmc1 boot2 $bl2
+				line P 0x10 emmc RawImage mmc1 0x0 "$wic"
+			fi
+		} > ${BUILD_DIR}/flashlayout-$lc.tsv
+	done
+}
+
+do_install:append:stm32mp1() {
+	find ${BUILD_DIR} -maxdepth 1 -name 'flashlayout-*.tsv' -exec install -m 0644 -t ${D}${FIRMWARE_DIR} {} +
+}

@@ -17,6 +17,9 @@ STM32MP_LINUX_DT ??= "${STM32MP_DT}"
 # boot devices, one TF-A BL2 each (tf-a-<dt>-<device>.stm32): any of SDMMC EMMC SPI_NOR SPI_NAND RAW_NAND
 # USB_PROGRAMMER UART_PROGRAMMER
 STM32MP_BOOT_DEVICES ??= ""
+# where BL2 finds the FIP in a flash device when it is not at TF-A's default (SPI NOR 0x80000, NAND 0x200000), as
+# device:offset pairs, for example "SPI_NOR:0x100000"
+STM32MP_FIP_OFFSETS ??= ""
 # "1": TF-A trusted boot, BL2 verifies the FIP's images against certificates that the build signs with
 # STM32MP_ROT_KEY (an ECDSA P-256 private key file, PEM; unset: TF-A makes new keys in every build)
 STM32MP_TRUSTED_BOARD_BOOT ??= "0"
@@ -38,6 +41,8 @@ UBOOT_EXTLINUX_CONSOLE ?= "console=ttySTM0,115200"
 UBOOT_EXTLINUX_FDT ?= "../${STM32MP_LINUX_DT}.dtb"
 # the root partition's name in this layer's image layouts (files/wic)
 UBOOT_EXTLINUX_ROOT ?= "root=PARTLABEL=rootfs"
+# a root file system in NAND (IMAGE_FSTYPES "ubi"): U-Boot boots from volume "boot" of the MTD partition "UBI"
+UBI_VOLNAME ?= "boot"
 # extlinux.conf boots the kernel and DTB from /boot; UEFI boot (UBOOT_EXTLINUX = "0") has them in a UKI on the ESP
 MACHINE_ESSENTIAL_EXTRA_RDEPENDS += "${@oe.utils.conditional('UBOOT_EXTLINUX', '1', 'kernel-image kernel-devicetree u-boot-extlinux', '', d)}"
 
