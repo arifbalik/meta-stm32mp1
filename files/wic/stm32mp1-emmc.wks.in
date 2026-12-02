@@ -1,0 +1,10 @@
+# STM32MP1 eMMC user area (GPT), STM32MP_BOOT_DEVICES += "EMMC". The boot ROM loads TF-A BL2 from an eMMC boot
+# partition, which is not part of this image: write trusted-firmware-a/tf-a-<dt>-emmc.stm32 to boot0 and boot1
+# (Linux: /dev/mmcblkNboot0, after echo 0 > /sys/block/mmcblkNboot0/force_ro) and enable boot0
+# (mmc bootpart enable 1 1 /dev/mmcblkN). BL2 loads the FIP from the partition named fip, U-Boot keeps its
+# environment in u-boot-env and boots /boot/extlinux/extlinux.conf from the legacy_boot partition (rootfs).
+part --source rawcopy --sourceparams="file=trusted-firmware-a/fip.bin" --part-name fip --part-type 19d5df83-11b0-457b-be2c-7559c13142a5 --offset 17K --fixed-size 4M
+part --source empty --part-name u-boot-env --fixed-size 512K
+part / --source rootfs --fstype=ext4 --label rootfs --part-name rootfs --active --align 1024
+
+bootloader --ptable gpt
