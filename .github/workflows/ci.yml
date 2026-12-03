@@ -1,7 +1,7 @@
 # yocto-check-layer on this layer, and on blacksail a CVE check of the recipes it builds: TF-A, OP-TEE, U-Boot and
 # Linux. This layer has no machines, so the jobs use meta-stm32mp1-bsp's kas file of the same branch (machine
-# stm32mp135f-dk), with this checkout in place of the meta-stm32mp1 commit that kas file names. The CVE counts go to
-# GitHub Pages as shields.io endpoint files for the README's badges. Board and image builds run in
+# stm32mp135f-dk), with this checkout in place of the meta-stm32mp1 commit that kas file names. The CVE reports go to
+# GitHub Pages: a page per recipe, the raw reports and the README's badges. Board and image builds run in
 # meta-stm32mp1-bsp's CI.
 #
 # The jobs run on the maintainer's machine (a self-hosted runner with the label stm32mp1-ci), with its download
@@ -87,20 +87,21 @@ jobs:
               DISTROOVERRIDES:append = ":dev:cve"
             cve-recipes: |
               INHERIT += "sbom-cve-check-recipe"
+              SBOM_CVE_CHECK_EXPORT_VARS:append = " SBOM_CVE_CHECK_EXPORT_SUMMARY"
           EOF
       - name: CVE check of TF-A, OP-TEE, U-Boot and Linux
         run: |
           flock "$HOME/.cache/stm32mp1-ci.lock" kas-container shell "$KAS_FILES" -c \
             'bitbake -c sbom_cve_check_recipe trusted-firmware-a optee-os u-boot linux-yocto'
-      - name: Count the unpatched CVEs
+      - name: Write the CVE pages and badges
         run: |
-          mkdir -p badges-out
-          python3 meta-stm32mp1/.github/scripts/cve_badges.py build/tmp-blacksail/deploy/images/stm32mp135f-dk badges-out
+          mkdir -p cve-pages
+          python3 meta-stm32mp1/.github/scripts/cve_pages.py build/tmp-blacksail/deploy/images/stm32mp135f-dk cve-pages
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: badges-out
+          path: cve-pages
       - id: deployment
         uses: actions/deploy-pages@v4
       - name: Clean up
         if: always()
-        run: rm -rf build/tmp-* badges-out
+        run: rm -rf build/tmp-* cve-pages

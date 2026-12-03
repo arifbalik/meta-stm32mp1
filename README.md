@@ -1,10 +1,10 @@
 # meta-stm32mp1
 
 [![CI](https://github.com/arifbalik/meta-stm32mp1/actions/workflows/ci.yml/badge.svg?branch=blacksail)](https://github.com/arifbalik/meta-stm32mp1/actions/workflows/ci.yml)
-[![TF-A CVEs](https://img.shields.io/endpoint?url=https%3A%2F%2Farifbalik.github.io%2Fmeta-stm32mp1%2Fcve-trusted-firmware-a.json)](https://github.com/arifbalik/meta-stm32mp1/actions/workflows/ci.yml)
-[![OP-TEE CVEs](https://img.shields.io/endpoint?url=https%3A%2F%2Farifbalik.github.io%2Fmeta-stm32mp1%2Fcve-optee-os.json)](https://github.com/arifbalik/meta-stm32mp1/actions/workflows/ci.yml)
-[![U-Boot CVEs](https://img.shields.io/endpoint?url=https%3A%2F%2Farifbalik.github.io%2Fmeta-stm32mp1%2Fcve-u-boot.json)](https://github.com/arifbalik/meta-stm32mp1/actions/workflows/ci.yml)
-[![Linux CVEs](https://img.shields.io/endpoint?url=https%3A%2F%2Farifbalik.github.io%2Fmeta-stm32mp1%2Fcve-linux-yocto.json)](https://github.com/arifbalik/meta-stm32mp1/actions/workflows/ci.yml)
+[![TF-A CVEs](https://img.shields.io/endpoint?url=https%3A%2F%2Farifbalik.github.io%2Fmeta-stm32mp1%2Fcve-trusted-firmware-a.json)](https://arifbalik.github.io/meta-stm32mp1/trusted-firmware-a.html)
+[![OP-TEE CVEs](https://img.shields.io/endpoint?url=https%3A%2F%2Farifbalik.github.io%2Fmeta-stm32mp1%2Fcve-optee-os.json)](https://arifbalik.github.io/meta-stm32mp1/optee-os.html)
+[![U-Boot CVEs](https://img.shields.io/endpoint?url=https%3A%2F%2Farifbalik.github.io%2Fmeta-stm32mp1%2Fcve-u-boot.json)](https://arifbalik.github.io/meta-stm32mp1/u-boot.html)
+[![Linux CVEs](https://img.shields.io/endpoint?url=https%3A%2F%2Farifbalik.github.io%2Fmeta-stm32mp1%2Fcve-linux-yocto.json)](https://arifbalik.github.io/meta-stm32mp1/linux-yocto.html)
 [![Yocto Project 6.1 blacksail](https://img.shields.io/badge/Yocto_Project-6.1_blacksail-2a7ab0)](https://docs.yoctoproject.org)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](COPYING.MIT)
 
