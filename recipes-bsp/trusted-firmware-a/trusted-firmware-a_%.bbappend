@@ -49,11 +49,17 @@ FILES:${PN}:append:stm32mp1 = " ${FIRMWARE_DIR}/*.stm32 ${FIRMWARE_DIR}/*.tsv"
 # a flash layout per boot device for U-Boot's stm32prog, to write the device over USB (docs/programming.md): one
 # line per partition (option, phase id, name, type, device, offset, file), the device numbered as U-Boot does (mmc0
 # the SD card, mmc1 the eMMC). U-Boot reads the first six columns, the file column says what to send. The two lines
-# with device "none" are what the boot ROM and BL2 load before U-Boot. The layer writes the SD card and eMMC
-# layouts; a flash device's layout must list the MTD partitions of the board's U-Boot device tree, so the board
-# brings it as flashlayout-<device>.tsv in SRC_URI (and can replace the layer's ones the same way).
+# with device "none" are what the boot ROM and BL2 load before U-Boot: the programmer BL2 (USB_PROGRAMMER, else
+# UART_PROGRAMMER) and the FIP. This layer writes the SD card and eMMC layouts when STM32MP_BOOT_DEVICES has a
+# programmer; a flash device's layout must list the MTD partitions of the board's U-Boot device tree, so the board
+# brings it as flashlayout-<device>.tsv in SRC_URI (and can replace this layer's ones the same way).
 do_compile:append:stm32mp1() {
 	line() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$@"; }
+	prog=
+	case " ${STM32MP_BOOT_DEVICES} " in
+	*" USB_PROGRAMMER "*) prog=usb_programmer ;;
+	*" UART_PROGRAMMER "*) prog=uart_programmer ;;
+	esac
 	for dev in ${STM32MP_BOOT_DEVICES}; do
 		lc=$(echo $dev | tr A-Z a-z)
 		bl2=tf-a-${STM32MP_TFA_DT}-$lc.stm32
@@ -66,9 +72,13 @@ do_compile:append:stm32mp1() {
 		SDMMC|EMMC) ;;
 		*) continue ;;
 		esac
+		if [ -z "$prog" ]; then
+			bbnote "no flashlayout-$lc.tsv: STM32MP_BOOT_DEVICES has no USB_PROGRAMMER or UART_PROGRAMMER"
+			continue
+		fi
 		{
 			line "#Opt" Id Name Type IP Offset Binary
-			line - 0x01 fsbl-boot Binary none 0x0 tf-a-${STM32MP_TFA_DT}-usb_programmer.stm32
+			line - 0x01 fsbl-boot Binary none 0x0 tf-a-${STM32MP_TFA_DT}-$prog.stm32
 			line - 0x03 fip-boot FIP none 0x0 fip.bin
 			if [ $dev = SDMMC ]; then
 				line P 0x10 sdcard RawImage mmc0 0x0 "$wic"
