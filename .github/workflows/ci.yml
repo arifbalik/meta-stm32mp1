@@ -82,7 +82,6 @@ jobs:
               DISTROOVERRIDES:append = ":dev:cve"
             cve-recipes: |
               INHERIT += "sbom-cve-check-recipe"
-              SBOM_CVE_CHECK_EXPORT_VARS:append = " SBOM_CVE_CHECK_EXPORT_SUMMARY"
           EOF
       - name: CVE check of TF-A, OP-TEE, U-Boot and Linux
         run: |
