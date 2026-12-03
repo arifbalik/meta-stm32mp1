@@ -25,7 +25,9 @@ Put `USB_PROGRAMMER` into the machine's `STM32MP_BOOT_DEVICES`, next to the devi
 | `fip.bin` | The FIP, the same one that goes onto the boot device |
 | `flashlayout-<device>.tsv` | One flash layout per boot device. It lists what to write and where |
 
-This layer writes the layouts for the two block devices:
+This layer writes the layouts for the two block devices, as long as `STM32MP_BOOT_DEVICES` has a programmer
+(`USB_PROGRAMMER`, or `UART_PROGRAMMER` for [programming over UART](further-configuration.md#programming-over-uart)).
+Without one, the build leaves them out, because each layout starts with the programmer's BL2:
 
 | Layout | What it writes |
 |---|---|

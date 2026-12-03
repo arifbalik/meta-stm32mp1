@@ -7,9 +7,9 @@ STM32MP1.
 The bbappend is named `linux-yocto%.bbappend`, so it applies to every linux-yocto recipe: `linux-yocto`,
 `linux-yocto-dev`, `linux-yocto-rt` and `linux-yocto-tiny`. A board's kernel bbappend should use the same name.
 
-Two of these recipes still build a different kernel from this configuration. `linux-yocto-rt` takes PREEMPT_RT
-from a kernel-cache BSP description, and this layer has none, so its kernel is not PREEMPT_RT unless the board adds
-linux-yocto's RT feature. `linux-yocto-tiny` applies the configuration over `allnoconfig`.
+`linux-yocto-tiny` still builds a different kernel from this configuration, because it applies it over
+`allnoconfig`. `linux-yocto-rt` builds the same kernel with real-time preemption (see
+[Real time](#real-time-with-linux-yocto-rt)).
 
 ## What the fragment does
 
@@ -71,6 +71,25 @@ symbol that a kernel version does not have only gives a warning. `STM32_DBG_BUS`
 The STM32MP13 has one Cortex-A7 core, so its machines also get `stm32mp13.cfg`, which turns off SMP.
 `multi_v7_defconfig` builds for up to 16 CPUs, and a uniprocessor kernel avoids the cost of locking, IPIs and CPU
 hotplug. The STM32MP15 machines keep SMP for the two cores of the STM32MP153 and STM32MP157.
+
+## Real time with linux-yocto-rt
+
+`linux-yocto-rt` builds from linux-yocto's `preempt-rt` branch. The kernel-cache turns on `PREEMPT_RT` only in its
+`preempt-rt` kernel type, and a machine built from a defconfig never includes that type. Without help, the RT
+recipe would build a kernel with ordinary full preemption.
+
+This layer's `linux-yocto-rt_%.bbappend` adds one more fragment, `preempt-rt.cfg`, which turns on `PREEMPT_RT` and
+the `EXPERT` option it depends on. `EXPERT` changes the defaults of three options (`NAMESPACES`, `RFKILL_INPUT` and
+`DEBUG_MEMORY_INIT`), so the fragment sets them back. The RT kernel then differs from the standard one only in
+how it preempts.
+
+Select it in the machine, the distro or `local.conf`:
+
+```
+PREFERRED_PROVIDER_virtual/kernel = "linux-yocto-rt"
+```
+
+`rt-tests` (with `cyclictest`) and `stress-ng` measure the latency under load.
 
 ## Driver coverage
 

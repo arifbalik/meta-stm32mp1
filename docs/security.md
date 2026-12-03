@@ -12,6 +12,7 @@ with its debug options. Every protection on this page is something a product tur
 | Protection | What it gives | State in this layer |
 |---|---|---|
 | [Trusted boot](#trusted-boot) | BL2 refuses a FIP in which OP-TEE, U-Boot or a device tree was changed | One variable |
+| [A signed kernel](#a-signed-kernel) | U-Boot refuses a kernel or kernel device tree that was changed | One variable |
 | [A root key in OTP](#what-a-product-adds) | BL2 refuses a FIP that was signed with another key | Not set up. It writes fuses, and on the STM32MP13 it needs a signed BL2 first |
 | [A signed BL2 on a closed device](#what-a-product-adds) | The boot ROM refuses a BL2 that was not signed with the root key | Not set up. It writes fuses and needs a signing tool |
 | [FIP encryption](#fip-encryption) | OP-TEE cannot be read out of the FIP | TF-A flags, STM32MP13 C and F parts only |
@@ -21,15 +22,16 @@ with its debug options. Every protection on this page is something a product tur
 
 ### Who checks what
 
-The boot chain has three places where one stage can check the next one before it starts it:
+The boot chain has four places where one stage can check the next one before it starts it:
 
 | What is checked | Who checks it | State in this layer |
 |---|---|---|
 | TF-A BL2 | The boot ROM | Not set up |
 | The FIP, which holds OP-TEE, U-Boot and U-Boot's device tree | BL2 | `STM32MP_TRUSTED_BOARD_BOOT` |
-| The kernel, its device tree and the root file system | U-Boot | Not set up |
+| The kernel and its device tree | U-Boot | `STM32MP_SIGNED_FIT` ([A signed kernel](#a-signed-kernel)) |
+| The root file system | Linux | Not set up ([dm-verity](further-configuration.md#a-checked-root-file-system)) |
 
-This layer sets up only the middle row. Turn it on with one line:
+This section is about the second row. Turn it on with one line:
 
 ```
 STM32MP_TRUSTED_BOARD_BOOT = "1"
@@ -198,12 +200,105 @@ openssl pkey -in privateKey00.pem -out rot_key.pem
 ### What trusted boot does not cover
 
 - U-Boot starts Linux without a check. It loads `extlinux.conf`, the kernel and the kernel's device tree from
-  the root file system as they are. Upstream's answer is a signed FIT image, which this layer does not set up.
-  [Further configuration](further-configuration.md#a-signed-kernel) lists what it takes.
+  the root file system as they are, unless the build has [a signed kernel](#a-signed-kernel).
 - U-Boot reads its environment from the `u-boot-env` partition without a check, and the environment decides what
-  U-Boot boots.
+  U-Boot boots. With a signed kernel, U-Boot keeps no environment.
 - BL2 accepts an older FIP that was signed with the same key. TF-A builds the certificates with a rollback
   counter of 0 on this platform.
+
+## A signed kernel
+
+Trusted boot ends at U-Boot. A signed kernel takes the check one stage further: U-Boot starts the kernel only
+if its FIT image carries a valid signature. Turn it on together with trusted boot:
+
+```
+STM32MP_TRUSTED_BOARD_BOOT = "1"
+STM32MP_SIGNED_FIT = "1"
+```
+
+The public key that checks the kernel sits in U-Boot's device tree, inside the FIP. Trusted boot protects it:
+BL2 refuses a FIP whose U-Boot or device tree was changed. Without trusted boot, anyone who can write the FIP can
+put in a U-Boot that boots anything, so the build warns.
+
+### What the build does
+
+1. `linux-yocto-fitimage` puts the kernel (`zImage`) and its device tree into one FIT image, `/boot/fitImage` in
+   the root file system. Each of the two images gets a SHA-256 hash.
+2. The FIT image has one configuration, which names the kernel and the device tree. The build signs the
+   configuration with RSA-2048, so the signature covers both hashes at once.
+3. OpenEmbedded-Core's `uboot-sign` class adds the public key to U-Boot's device tree, under `/signature`, and
+   marks it `required = "conf"`. U-Boot then refuses any configuration that this key did not sign.
+4. U-Boot is built with `CONFIG_FIT_SIGNATURE` and with every other way to start a kernel turned off. See
+   [What U-Boot loses](#what-u-boot-loses).
+5. TF-A packs this U-Boot and its device tree into the FIP. With trusted boot, the FIP's certificates now cover
+   the public key as well.
+
+### What U-Boot does at boot
+
+U-Boot has a fixed boot command. Nothing stored on the SD card or eMMC can change it.
+
+1. If the board started over USB or UART, U-Boot starts `stm32prog`, the same as ST's boot command does.
+   [Programming over USB](programming.md) works as before.
+2. Otherwise, it finds the partition named `rootfs` on the SD card or eMMC it booted from.
+3. It loads `/boot/fitImage` from that partition to 0xC4400000.
+4. It sets the kernel's command line to `root=PARTLABEL=rootfs rootwait rw`. The kernel takes its console from the
+   device tree (`stdout-path`).
+5. `bootm` checks the signature of the default configuration with the key in U-Boot's device tree, then checks
+   the hashes of the kernel and the device tree. If any check fails, U-Boot prints the error and stops at its
+   prompt.
+6. If every check passes, U-Boot copies the kernel to 0xC2000000 and starts it with the signed device tree.
+
+### The key
+
+The build signs with `<name>.key` and `<name>.crt` in `UBOOT_SIGN_KEYDIR`, where `<name>` is
+`UBOOT_SIGN_KEYNAME`. With this layer's defaults, the build makes the keys itself the first time and keeps them
+in `fit-keys/` in the build directory (`fit.key`, `fit.crt`). It warns each time it parses, because a key made by
+the build is not a product key.
+
+For a product, make the key once and keep it outside the build directory:
+
+```
+openssl genrsa -F4 -out /path/to/keys/kernel.key 2048
+openssl req -batch -new -x509 -key /path/to/keys/kernel.key -out /path/to/keys/kernel.crt
+```
+
+Then point the build at it:
+
+```
+UBOOT_SIGN_KEYDIR = "/path/to/keys"
+UBOOT_SIGN_KEYNAME = "kernel"
+FIT_GENERATE_KEYS = "0"
+```
+
+This key never goes into OTP. It lives in U-Boot's device tree, so a new key means a new FIP.
+
+### What U-Boot loses
+
+A signed kernel only protects anything if U-Boot has no way left to boot an unsigned one. The U-Boot fragment
+`stm32mp1-signed-fit.cfg` removes these ways:
+
+| Removed | Why |
+|---|---|
+| The stored environment | U-Boot no longer reads `u-boot-env`, so nobody can change its boot command there. `fw_setenv` still writes the partition, and U-Boot ignores it |
+| `extlinux.conf` | Nothing in the root file system tells U-Boot what to boot |
+| `bootz` and legacy `uImage` | Both start a kernel without a signature |
+| UEFI (`bootefi`) | The kernel is also an EFI application, and UEFI would start it unchecked |
+
+Turning off `bootz` and legacy images also turns off `CONFIG_DISTRO_DEFAULTS`, which selects both. ST's
+`bootcmd_stm32mp` comes with it, so the fixed boot command above does that job.
+
+The fixed boot command only looks at the SD card or eMMC. A board with its root file system in NAND or on NOR
+sets its own `CONFIG_BOOTCOMMAND` in a U-Boot fragment of its own.
+
+### What a signed kernel does not cover
+
+- The serial console stays open. Anyone with access to it can stop the countdown and type commands, and U-Boot
+  falls back to its prompt when a check fails. A product turns this off, for example with `CONFIG_BOOTDELAY=-2`,
+  which boots at once and does not listen for a key.
+- The root file system is not checked. [dm-verity](further-configuration.md#a-checked-root-file-system) adds that.
+- U-Boot accepts an older FIT image that was signed with the same key.
+- `stm32prog` stays, so a board in USB or UART boot mode can still be written. What it writes still has to pass
+  every check at the next boot.
 
 ## FIP encryption
 

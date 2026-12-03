@@ -20,7 +20,8 @@ flowchart LR
 
 BL2 loads the FIP, which holds OP-TEE, U-Boot and U-Boot's device tree. OP-TEE runs the secure world. With
 device trees that use SCMI, as the MP13 trees and the MP15 `-scmi` trees do, OP-TEE is also the SCMI server for
-clocks, resets and regulators. U-Boot boots Linux from `/boot/extlinux/extlinux.conf`.
+clocks, resets and regulators. U-Boot boots Linux from `/boot/extlinux/extlinux.conf`, or, with a signed kernel,
+from the FIT image `/boot/fitImage`.
 
 ## Features
 
@@ -34,7 +35,24 @@ clocks, resets and regulators. U-Boot boots Linux from `/boot/extlinux/extlinux.
 - Flash layouts for U-Boot's `stm32prog` let a PC write an SD card or eMMC over USB with `dfu-util`. A board's
   own layout writes SPI NOR or NAND the same way.
 - With trusted boot (`STM32MP_TRUSTED_BOARD_BOOT`), TF-A signs the FIP and BL2 verifies it.
+- With a signed kernel (`STM32MP_SIGNED_FIT`), U-Boot boots only a signed FIT image of the kernel and its device
+  tree. With trusted boot as well, BL2 checks U-Boot and U-Boot checks the kernel.
+- `linux-yocto-rt` builds a PREEMPT_RT kernel for the same configuration.
 - A firmware TPM, kernel trusted keys sealed by OP-TEE and OP-TEE's test suite are each ready to switch on.
+
+## SoC coverage
+
+This layer covers the parts of each SoC that the upstream projects support. Further configuration lists what is
+left to a board or a product.
+
+| | STM32MP13x | STM32MP15x |
+|---|---|---|
+| Boot chain: TF-A BL2, OP-TEE, U-Boot | Yes | Yes |
+| Linux | Yes, single core | Yes, both cores |
+| Boot from SD card, eMMC, SPI NOR, SPI NAND, raw NAND | Yes | Yes |
+| Programming over USB or UART | Yes | Yes |
+| GPU | The SoC has none | Linux's etnaviv driver is built. User space needs mesa's etnaviv driver ([further configuration](docs/further-configuration.md#the-stm32mp157s-gpu)) |
+| Cortex-M4 | The SoC has none | Linux can load and start firmware. This layer has no firmware for it ([further configuration](docs/further-configuration.md#cortex-m4-firmware-on-the-stm32mp15)) |
 
 ## Dependencies
 
@@ -93,7 +111,8 @@ after the `require`.
 | `STM32MP_BOOT_DEVICES` | empty | Boot devices, any of `SDMMC EMMC SPI_NOR SPI_NAND RAW_NAND USB_PROGRAMMER UART_PROGRAMMER`. Each one gets its own BL2, deployed as `trusted-firmware-a/tf-a-<TF-A dt>-<device>.stm32` with the device name in lower case. Empty: only the FIP is built. `USB_PROGRAMMER` adds programming over USB ([docs/programming.md](docs/programming.md)) |
 | `STM32MP_FIP_OFFSETS` | empty | Where BL2 finds the FIP in a flash device when it is not at TF-A's default (SPI NOR 0x80000, NAND 0x200000), as `device:offset` pairs, for example `SPI_NOR:0x100000` |
 | `STM32MP_TRUSTED_BOARD_BOOT` | `0` | `1`: BL2 verifies the FIP's images against signed certificates ([docs/security.md](docs/security.md)) |
-| `STM32MP_ROT_KEY` | empty | Root of trust key that signs the certificates: path of an ECDSA P-256 private key (PEM). Empty: TF-A makes new keys in every build |
+| `STM32MP_ROT_KEY` | empty | Root of trust key that signs the certificates: path of an ECDSA P-256 private key (PEM). Empty: TF-A makes new keys in every build, and the build warns |
+| `STM32MP_SIGNED_FIT` | `0` | `1`: U-Boot boots only a signed FIT image from `/boot/fitImage`, with a fixed boot command and no stored environment ([docs/security.md](docs/security.md#a-signed-kernel)) |
 | `WKS_FILE` | unset | Image layout: `stm32mp1-sdcard.wks.in` or `stm32mp1-emmc.wks.in` ([docs/image-layouts.md](docs/image-layouts.md)) |
 
 The other settings in the includes are plain `?=`, because recipes set some of them with `?=` too
@@ -107,9 +126,9 @@ other name gets 1 GB of DRAM and the crypto drivers on, unless the board sets th
 The include also sets `SOC_FAMILY`, which gives you the overrides `stm32mp1` and `stm32mp13` or `stm32mp15`. The
 part number (131/133/135, 151/153/157, A/C/D/F) follows from the SoC files the board's device tree includes.
 
-U-Boot boots the kernel through `extlinux.conf` from the root file system. A board that boots another way (for
-example UEFI) sets `UBOOT_EXTLINUX = "0"`, and this layer leaves `extlinux.conf` and the device tree out of
-`/boot`. The kernel image still comes in with `kernel-modules`, because every module depends on the kernel, which
+U-Boot boots the kernel through `extlinux.conf` from the root file system. With `STM32MP_SIGNED_FIT = "1"` it boots
+`/boot/fitImage` instead. A board that boots another way (for example UEFI) sets `UBOOT_EXTLINUX = "0"`, and this
+layer leaves `extlinux.conf` and the device tree out of `/boot`. The kernel image still comes in with `kernel-modules`, because every module depends on the kernel, which
 recommends its image. `RRECOMMENDS:${KERNEL_PACKAGE_NAME}-base = ""` keeps it out as well.
 
 ## Documentation
@@ -120,7 +139,7 @@ recommends its image. `RRECOMMENDS:${KERNEL_PACKAGE_NAME}-base = ""` keeps it ou
 | [Kernel](docs/kernel.md) | What the kernel fragment changes and why, and how a board adds its own |
 | [Image layouts](docs/image-layouts.md) | The SD card and eMMC partition layouts, NOR and NAND flash, U-Boot's environment |
 | [Programming over USB](docs/programming.md) | Writing an SD card, eMMC, NOR or NAND from a PC with `dfu-util`, flash layouts, a root file system in NAND |
-| [Security](docs/security.md) | Trusted boot, FIP encryption, OTP fuses, secure storage, OP-TEE's defaults |
+| [Security](docs/security.md) | Trusted boot, the signed kernel, FIP encryption, OTP fuses, secure storage, OP-TEE's defaults |
 | [Further configuration](docs/further-configuration.md) | Features that upstream has and this layer leaves to you: why, and how to turn each one on. Other boot chains |
 
 ## Layer check

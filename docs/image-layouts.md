@@ -86,7 +86,9 @@ end of `fip`.
 
 Linux reads and writes the same environment with `fw_printenv` and `fw_setenv`. The U-Boot bbappend installs a
 matching `/etc/fw_env.config` for them (package `u-boot-env`). A board that keeps its environment elsewhere ships
-its own file.
+its own file as `files/<MACHINE>/fw_env.config` next to its U-Boot bbappend. BitBake searches the machine's
+directory before this layer's, so the board's file wins. With a [signed kernel](security.md#a-signed-kernel),
+U-Boot keeps no environment at all and ignores this partition.
 
 If an SD card and an eMMC both carry this layout, both have a `u-boot-env` and a `rootfs` partition.
 `/dev/disk/by-partlabel/u-boot-env` points at whichever was found last, and `root=PARTLABEL=rootfs` can make Linux

@@ -50,69 +50,44 @@ EXTRA_OEMAKE:append:pn-trusted-firmware-a = " ENC_KEY=<key> ENC_NONCE=<nonce>"
 
 [Security](security.md#fip-encryption) explains the flags, the key and the limits.
 
-### A signed kernel
+### A checked root file system
 
-Trusted boot ends at U-Boot. U-Boot reads `extlinux.conf`, the kernel and the kernel's device tree from the root
-file system and starts them without a check.
+A [signed kernel](security.md#a-signed-kernel) checks the kernel and its device tree, but Linux then mounts the
+root file system without a check. With dm-verity, the kernel checks every block it reads against a hash tree. The
+tree's root hash has to come from something already checked, such as the signed FIT image.
 
-Upstream has the pieces for a checked kernel:
+This layer leaves it out because it changes how a product works. The root file system becomes read-only, updates
+replace the whole partition, and a small initramfs has to set up the verity device before Linux can mount it.
+
+Upstream has the pieces:
 
 | Piece | Where it is |
 |---|---|
-| A FIT image that holds the kernel and its device tree, signed | OpenEmbedded-Core's `linux-yocto-fitimage` recipe and `kernel-fit-image` class |
-| The public key in U-Boot's device tree | OpenEmbedded-Core's `uboot-sign` class, with `UBOOT_SIGN_ENABLE` |
-| The check in U-Boot | `CONFIG_FIT_SIGNATURE`. ST's defconfigs have `CONFIG_FIT` only |
+| The hash tree and the parameters to open it | meta-oe's `image_types_verity` class, image type `verity` |
+| A read-only root file system | OpenEmbedded-Core's `read-only-rootfs` image feature |
+| An initramfs inside the FIT image | `INITRAMFS_IMAGE`, which `linux-yocto-fitimage` adds to the signed configuration |
+| The kernel driver | `DM_VERITY`, which this layer's kernel does not build. Add it in a fragment of your own |
 
-U-Boot's device tree is in the FIP, so with trusted boot the root key's signature also covers a public key in it.
 A configuration starts like this:
 
 ```
-# local.conf or the distro
-KERNEL_CLASSES += "kernel-fit-extra-artifacts"
-UBOOT_SIGN_ENABLE = "1"
-UBOOT_SIGN_KEYDIR = "/path/to/keys"
-UBOOT_SIGN_KEYNAME = "kernel"
-UBOOT_ENTRYPOINT = "0xc0008000"
-IMAGE_INSTALL:append = " linux-yocto-fitimage"
-UBOOT_EXTLINUX_KERNEL_IMAGE = "../fitImage"
-UBOOT_EXTLINUX_FDT = ""
-UBOOT_EXTLINUX_FDTDIR = ""
+# the image recipe or local.conf
+IMAGE_CLASSES += "image_types_verity"
+IMAGE_FSTYPES += "verity"
+IMAGE_FEATURES += "read-only-rootfs"
+INITRAMFS_IMAGE = "my-verity-initramfs"
 ```
 
 ```
-# a U-Boot fragment in your layer
-CONFIG_FIT_SIGNATURE=y
+# a kernel fragment in your layer
+CONFIG_BLK_DEV_DM=y
+CONFIG_DM_VERITY=y
 ```
 
-OpenEmbedded-Core's default load address for the kernel in the FIT image is 0x20008000, which is not in the
-STM32MP1's DDR. `UBOOT_ENTRYPOINT` sets an address in DDR, below the FIT image that U-Boot loads at
-`kernel_addr_r` (0xC2000000). `UBOOT_LOADADDRESS` takes the same value.
-
-The two empty `FDT` variables keep a separate device tree out of `extlinux.conf`. With one, U-Boot loads that
-file from the root file system and passes it to the kernel without a check, in place of the signed one in the
-FIT image. This layer's machine configuration sets `UBOOT_EXTLINUX_FDT`.
-
-The build signs with `kernel.key` and `kernel.crt` in `UBOOT_SIGN_KEYDIR`, and it does not create them. Make them
-once:
-
-```
-openssl genrsa -F4 -out /path/to/keys/kernel.key 2048
-openssl req -batch -new -x509 -key /path/to/keys/kernel.key -out /path/to/keys/kernel.crt
-```
-
-For a development build, `FIT_GENERATE_KEYS = "1"` makes OpenEmbedded-Core create them.
-
-With this, the build makes a signed FIT image and a U-Boot that can check it. Whether the check protects anything
-depends on two more things. Both are product choices, so this layer leaves the feature out:
-
-- U-Boot has to boot the FIT image and nothing else. `extlinux.conf` names the image through
-  `UBOOT_EXTLINUX_KERNEL_IMAGE`, but nothing checks `extlinux.conf` itself, and U-Boot still has `bootz` for a plain
-  kernel. A product removes the unchecked paths, fixes the boot command and takes away the console prompt.
-- U-Boot reads its environment from the `u-boot-env` partition without a check, and the environment can change the
-  boot command. A product builds U-Boot without a stored environment (`CONFIG_ENV_IS_NOWHERE` alone).
-
-A signed kernel also leaves the root file system unchecked. Checking it takes dm-verity, or an initramfs inside the
-FIT image.
+The build writes the parameters, including the root hash, to `<image>.verity-params` in the deploy directory. Your
+initramfs reads them and opens the device with `veritysetup`, and the class's comments show the command. Because
+the initramfs is inside the signed FIT image, the root hash it carries is covered by the same signature as the
+kernel.
 
 ### Secure storage in the eMMC's RPMB
 
@@ -242,10 +217,10 @@ The boot ROM can load BL2 over UART as well as over USB. TF-A builds a BL2 for i
 serial ports, taken from USART2, USART3, UART4, UART5, USART6, UART7 and UART8. ST's wiki page "STM32 MPU ROM code
 overview" lists the set and the pins for each SoC.
 
-This layer's flash layouts name the USB BL2, and `dfu-util` speaks USB only. To use UART, add a flash layout
-whose first partition line (Id `0x01`) names `tf-a-<TF-A dt>-uart_programmer.stm32`. Program the board with a PC
-tool that speaks ST's UART protocol, such as STM32CubeProgrammer. [Programming](programming.md#the-flash-layout-format)
-describes the layout.
+This layer's SD card and eMMC flash layouts name the USB BL2 when there is one. When `STM32MP_BOOT_DEVICES` has
+`UART_PROGRAMMER` and no `USB_PROGRAMMER`, they name `tf-a-<TF-A dt>-uart_programmer.stm32` instead. `dfu-util`
+speaks USB only, so program the board with a PC tool that speaks ST's UART protocol, such as STM32CubeProgrammer.
+[Programming](programming.md#the-flash-layout-format) describes the layout.
 
 ### The STM32MP157's GPU
 
