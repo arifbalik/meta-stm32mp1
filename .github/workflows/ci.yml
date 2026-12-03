@@ -1,16 +1,18 @@
-# yocto-check-layer, and the boot chain (TF-A with OP-TEE and U-Boot in its FIP) for ST's kits. This layer has no
-# machines, so the jobs build with meta-stm32mp1-bsp's kas file of the same branch, with this checkout in place of
-# the meta-stm32mp1 commit that kas file names.
+# yocto-check-layer on this layer. It has no machines, so the job uses meta-stm32mp1-bsp's kas file of the same
+# branch, with this checkout in place of the meta-stm32mp1 commit that kas file names. Board builds run in
+# meta-stm32mp1-bsp's CI.
 #
-# The jobs run on the maintainer's machine (a self-hosted runner with the label stm32mp1-ci), with its download
+# The job runs on the maintainer's machine (a self-hosted runner with the label stm32mp1-ci), with its download
 # and shared state directories (DL_DIR, SSTATE_DIR in the runner's environment). There is no pull_request trigger:
-# on a public repository it would run anyone's code on that machine. Builds of both layers' runners take turns
-# through one lock file, and each job removes its build output when it ends.
+# on a public repository it would run anyone's code on that machine. The job takes turns with meta-stm32mp1-bsp's
+# builds through one lock file, and removes its output when it ends.
 name: CI
 
+# master runs only on demand (gh workflow run CI --ref master): it follows the upstream master branches, which do
+# not always parse together
 on:
   push:
-    branches: [blacksail, master]
+    branches: [blacksail]
   workflow_dispatch:
 
 env:
@@ -50,35 +52,3 @@ jobs:
         if: always()
         run: rm -rf check-layer
 
-  boot-chain:
-    runs-on: [self-hosted, stm32mp1-ci]
-    strategy:
-      fail-fast: false
-      matrix:
-        machine: [stm32mp135f-dk, stm32mp157f-dk2, stm32mp157f-ev1]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: meta-stm32mp1
-      - uses: actions/checkout@v4
-        with:
-          repository: arifbalik/meta-stm32mp1-bsp
-          ref: ${{ github.ref_name }}
-          path: meta-stm32mp1-bsp
-      - name: Use this checkout of meta-stm32mp1
-        run: |
-          cat > meta-stm32mp1-bsp/kas/local.yml << 'EOF'
-          header:
-            version: 20
-          repos:
-            meta-stm32mp1:
-              url: null
-              path: meta-stm32mp1
-          EOF
-      - name: Build TF-A, OP-TEE and U-Boot
-        run: |
-          KAS_MACHINE=${{ matrix.machine }} flock "$HOME/.cache/stm32mp1-ci.lock" \
-            kas-container build --target trusted-firmware-a "$KAS_FILES"
-      - name: Clean up
-        if: always()
-        run: rm -rf build/tmp-*
