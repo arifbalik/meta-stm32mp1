@@ -16,7 +16,7 @@ All three stages use DFU, so `dfu-util` talks to each of them.
 ## What the build deploys
 
 Put `USB_PROGRAMMER` into the machine's `STM32MP_BOOT_DEVICES`, next to the devices the board boots from.
-Most of [meta-stm32mp1-st]'s kits have it. The build then deploys these files in
+[meta-stm32mp1-bsp]'s kits have it. The build then deploys these files in
 `deploy/images/<machine>/trusted-firmware-a/`:
 
 | File | Purpose |
@@ -169,15 +169,15 @@ boot device.
 A flash layout is a text file with one line per partition and tabs between the columns. U-Boot's `stm32prog`
 parses it. The parser is in `arch/arm/mach-stm32mp/cmd_stm32prog/` in U-Boot's source.
 
-This is `flashlayout-emmc.tsv` as the build writes it for the STM32MP157C-EV1:
+This is `flashlayout-emmc.tsv` as the build writes it for the STM32MP157F-EV1:
 
 ```
 #Opt	Id	Name	Type	IP	Offset	Binary
--	0x01	fsbl-boot	Binary	none	0x0	tf-a-stm32mp157c-ev1-usb_programmer.stm32
+-	0x01	fsbl-boot	Binary	none	0x0	tf-a-stm32mp157f-ev1-usb_programmer.stm32
 -	0x03	fip-boot	FIP	none	0x0	fip.bin
-P	0x04	fsbl1	Binary	mmc1	boot1	tf-a-stm32mp157c-ev1-emmc.stm32
-P	0x05	fsbl2	Binary	mmc1	boot2	tf-a-stm32mp157c-ev1-emmc.stm32
-P	0x10	emmc	RawImage	mmc1	0x0	<image>-stm32mp157c-ev1.rootfs.wic
+P	0x04	fsbl1	Binary	mmc1	boot1	tf-a-stm32mp157f-ev1-emmc.stm32
+P	0x05	fsbl2	Binary	mmc1	boot2	tf-a-stm32mp157f-ev1-emmc.stm32
+P	0x10	emmc	RawImage	mmc1	0x0	<image>-stm32mp157f-ev1.rootfs.wic
 ```
 
 The first two lines are what the boot ROM and BL2 load into RAM. The next two write BL2 to the eMMC boot
@@ -229,7 +229,7 @@ so only the board layer can write the layout.
 
 To add one, put `flashlayout-<device>.tsv` into the `SRC_URI` of the board layer's TF-A bbappend. `<device>` is
 `spi_nor`, `spi_nand` or `raw_nand`. A file named with `sdmmc` or `emmc` replaces this layer's own layout of that
-name. This layer installs the file next to the others. [meta-stm32mp1-st] does this for the STM32MP157C-EV1's NOR
+name. This layer installs the file next to the others. [meta-stm32mp1-bsp] does this for the STM32MP157F-EV1's NOR
 and NAND.
 
 `stm32prog` checks the layout against the MTD partitions of U-Boot's device tree, so the layout must match them:
@@ -278,4 +278,4 @@ On a board that boots from NOR, the NOR holds BL2 and the FIP, and Linux comes f
 started from NOR, it does not look in the flash for Linux. U-Boot's environment for ST's STM32MP15 kits then sets
 `boot_targets` to `mmc0`, the SD card. Other boards try the devices of their default `boot_targets` in turn.
 
-[meta-stm32mp1-st]: https://github.com/arifbalik/meta-stm32mp1-st
+[meta-stm32mp1-bsp]: https://github.com/arifbalik/meta-stm32mp1-bsp

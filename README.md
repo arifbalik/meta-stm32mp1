@@ -7,7 +7,7 @@ vendor layers or forks: TF-A and OP-TEE come from meta-arm, U-Boot and linux-yoc
 
 This layer has no recipes and no machines of its own. It ships bbappends that apply only to STM32MP1 machines,
 SoC include files, a kernel configuration fragment and image layouts. Boards come from a board layer, such as
-[meta-stm32mp1-st] for ST's Discovery and evaluation kits.
+[meta-stm32mp1-bsp], which has ST's kits and takes other boards too.
 
 ```mermaid
 flowchart LR
@@ -156,4 +156,4 @@ projects, following their own security policies.
 
 MIT, see [COPYING.MIT](COPYING.MIT).
 
-[meta-stm32mp1-st]: https://github.com/arifbalik/meta-stm32mp1-st
+[meta-stm32mp1-bsp]: https://github.com/arifbalik/meta-stm32mp1-bsp

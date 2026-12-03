@@ -12,8 +12,8 @@ So each stage has its own variable for the device tree name: `STM32MP_TFA_DT`, `
 `STM32MP_UBOOT_DT` and `STM32MP_LINUX_DT`. All four default to `STM32MP_DT`. A board that changes only some
 stages names its own tree for those and keeps upstream's tree for the rest.
 
-[meta-stm32mp1-st] does this for ST's MP15 kits: it sets `STM32MP_DT = "${MACHINE}-scmi"` and
-`STM32MP_TFA_DT = "${MACHINE}"`.
+[meta-stm32mp1-bsp] does this for the STM32MP157F kits, whose trees OP-TEE does not have: their
+`STM32MP_OPTEE_DT` names the `-scmi` tree of the STM32MP157C kit on the same board.
 
 ### Adding your own device trees
 
@@ -58,8 +58,8 @@ U-Boot builds Linux's device trees (`dts/upstream`), so a board's Linux tree ser
    require recipes-kernel/linux/myboard-dt.inc
    ```
 
-bitbake finds the file through `BBPATH`, so neither bbappend needs a `../` path. [meta-stm32mp1-st]'s
-`recipes-kernel/linux/stm32mp135f-dk-plus.inc` is an example.
+bitbake finds the file through `BBPATH`, so neither bbappend needs a `../` path. [meta-stm32mp1-bsp]'s
+`recipes-kernel/linux/kit-device-trees.inc` is an example.
 
 ## OP-TEE
 
@@ -113,7 +113,7 @@ This layer makes meta-arm's `optee-test` (`xtest`) buildable for STM32MP1 machin
 ## The watchdog
 
 On the STM32MP13 and the STM32MP15, TF-A's BL2 starts IWDG1 when TF-A's device tree enables `iwdg1`. TF-A's
-trees for the STM32MP135F-DK and for ST's MP15 DK, ED1 and EV1 boards enable it with a 32 s timeout. OP-TEE then
+trees for the STM32MP135F-DK and for ST's STM32MP15 kits enable it with a 32 s timeout. OP-TEE then
 owns the watchdog and lets the normal world feed it through an SMC. U-Boot and Linux can feed it only when their
 device tree has an enabled `arm,smc-wdt` node. If nothing feeds it, OP-TEE panics with `Watchdog` when the timeout
 expires.
@@ -129,7 +129,7 @@ A board on either SoC needs three checks:
 
 `multi_v7_defconfig` has no driver for this watchdog, so a board that enables `iwdg1` adds
 `CONFIG_ARM_SMC_WATCHDOG=y` to its own kernel fragment. This layer leaves that to the board, because not every
-board's TF-A tree enables `iwdg1`. [meta-stm32mp1-st] does it for the STM32MP135F-DK.
+board's TF-A tree enables `iwdg1`. [meta-stm32mp1-bsp] does it for its kits.
 
 ### Linux 6.18
 
@@ -207,4 +207,4 @@ Upstream fixed this in 7795c5ec6a6 and 213f927a592, first released in v2026.04. 
 This layer builds one boot chain: TF-A BL2, OP-TEE, then U-Boot.
 [Further configuration](further-configuration.md#other-boot-chains) describes the alternatives upstream offers.
 
-[meta-stm32mp1-st]: https://github.com/arifbalik/meta-stm32mp1-st
+[meta-stm32mp1-bsp]: https://github.com/arifbalik/meta-stm32mp1-bsp

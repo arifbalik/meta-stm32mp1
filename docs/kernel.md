@@ -97,7 +97,7 @@ stays off. `iptables-nft` and `nft` both work on nf_tables.
 ## A board's own fragment
 
 A board adds a fragment for its own chips, such as PHYs, panels, touchscreens, sensors and I/O expanders. The
-fragment goes into the board's own `linux-yocto%.bbappend`. [meta-stm32mp1-st]'s
+fragment goes into the board's own `linux-yocto%.bbappend`. [meta-stm32mp1-bsp]'s
 `recipes-kernel/linux/files/stm32mp135f-dk.cfg` is an example.
 
 Give the board layer a higher priority than this one, so that its fragment applies after the SoC's.
@@ -130,4 +130,4 @@ To change what an image gets:
 udev loads a module when the device tree has a device for it. A module without a device, such as `g_ether`,
 needs `KERNEL_MODULE_AUTOLOAD`.
 
-[meta-stm32mp1-st]: https://github.com/arifbalik/meta-stm32mp1-st
+[meta-stm32mp1-bsp]: https://github.com/arifbalik/meta-stm32mp1-bsp
