@@ -3,13 +3,38 @@
 [![CI](https://github.com/arifbalik/meta-stm32mp1/actions/workflows/ci.yml/badge.svg?branch=blacksail)](https://github.com/arifbalik/meta-stm32mp1/actions/workflows/ci.yml)
 [![Unpatched CVEs in the reference image](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Farifbalik%2Fmeta-stm32mp1-bsp%2Fbadges%2Fcve.json)](https://github.com/arifbalik/meta-stm32mp1-bsp/actions/workflows/ci.yml)
 [![Yocto Project 6.1 blacksail](https://img.shields.io/badge/Yocto_Project-6.1_blacksail-2a7ab0)](https://docs.yoctoproject.org)
-[![STM32MP13x and STM32MP15x](https://img.shields.io/badge/SoC-STM32MP13x_%7C_STM32MP15x-03234b)](#soc-coverage)
-[![Upstream sources only](https://img.shields.io/badge/sources-upstream_only-2ea44f)](#dependencies)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](COPYING.MIT)
 
 STM32MP1 support for the Yocto Project, built entirely from upstream sources.
 
-![An STM32MP135F-DK booting from its SD card, from TF-A BL2 through OP-TEE and U-Boot to the Linux login prompt](docs/media/boot.gif)
+An STM32MP135F-DK (an open development board) with trusted boot and a signed kernel, from its serial console:
+BL2 checks the FIP, U-Boot checks the kernel and its device tree, and Linux starts.
+
+```
+NOTICE:  BL2: v2.15.0(release):v2.15.0
+NOTICE:  TRUSTED_BOARD_BOOT support enabled
+NOTICE:  BL2: Booting BL32
+I/TC: OP-TEE version: 4.10.0 (gcc version 16.2.0 (GCC)) #1 Fri Apr 17 09:49:20 UTC 2026 arm
+...
+U-Boot 2026.07 (Jul 06 2026 - 23:50:43 +0000)
+...
+Loading Environment from nowhere... OK
+...
+## Loading kernel (any) from FIT Image at c4400000 ...
+   Using 'conf-stm32mp135f-dk-plus.dtb' configuration
+   Verifying Hash Integrity ... sha256,rsa2048:fit+ OK
+...
+   Verifying Hash Integrity ... sha256+ OK
+## Loading fdt (any) from FIT Image at c4400000 ...
+   Using 'conf-stm32mp135f-dk-plus.dtb' configuration
+   Verifying Hash Integrity ... sha256,rsa2048:fit+ OK
+...
+   Verifying Hash Integrity ... sha256+ OK
+...
+Starting kernel ...
+...
+stm32mp135f-dk login:
+```
 
 meta-stm32mp1 builds the boot chain and kernel for STMicroelectronics' STM32MP13x and STM32MP15x SoCs without
 vendor layers or forks: TF-A and OP-TEE come from meta-arm, U-Boot and linux-yocto from OpenEmbedded-Core.
