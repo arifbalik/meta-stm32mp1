@@ -1,23 +1,25 @@
 # yocto-check-layer, and the boot chain (TF-A with OP-TEE and U-Boot in its FIP) for ST's kits. This layer has no
-# machines, so the job builds with meta-stm32mp1-bsp's kas file of the same branch, with this checkout in place of
-# the meta-stm32mp1 commit that kas file names. Images are not built here: without shared state they take longer
-# than a runner allows.
+# machines, so the jobs build with meta-stm32mp1-bsp's kas file of the same branch, with this checkout in place of
+# the meta-stm32mp1 commit that kas file names.
+#
+# The jobs run on the maintainer's machine (a self-hosted runner with the label stm32mp1-ci), with its download
+# and shared state directories (DL_DIR, SSTATE_DIR in the runner's environment). There is no pull_request trigger:
+# on a public repository it would run anyone's code on that machine. Builds of both layers' runners take turns
+# through one lock file, and each job removes its build output when it ends.
 name: CI
 
 on:
   push:
     branches: [blacksail, master]
-  pull_request:
   workflow_dispatch:
 
 env:
   KAS_WORK_DIR: ${{ github.workspace }}
   KAS_FILES: meta-stm32mp1-bsp/kas/stm32mp135f-dk.yml:meta-stm32mp1-bsp/kas/local.yml
-  BSP_BRANCH: ${{ github.base_ref || github.ref_name }}
 
 jobs:
   check-layer:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, stm32mp1-ci]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,9 +27,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: arifbalik/meta-stm32mp1-bsp
-          ref: ${{ env.BSP_BRANCH }}
+          ref: ${{ github.ref_name }}
           path: meta-stm32mp1-bsp
-      - run: pip install kas
       - name: Use this checkout of meta-stm32mp1
         run: |
           cat > meta-stm32mp1-bsp/kas/local.yml << 'EOF'
@@ -40,30 +41,30 @@ jobs:
           EOF
       - name: yocto-check-layer
         run: |
-          kas-container shell "$KAS_FILES" -c '
+          flock "$HOME/.cache/stm32mp1-ci.lock" kas-container shell "$KAS_FILES" -c '
             . /work/openembedded-core/oe-init-build-env /work/check-layer > /dev/null &&
             yocto-check-layer --no-auto-dependency \
               --dependency /work/meta-arm/meta-arm-toolchain /work/meta-arm/meta-arm \
               -- /work/meta-stm32mp1'
+      - name: Clean up
+        if: always()
+        run: rm -rf check-layer
 
   boot-chain:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, stm32mp1-ci]
     strategy:
       fail-fast: false
       matrix:
         machine: [stm32mp135f-dk, stm32mp157f-dk2, stm32mp157f-ev1]
     steps:
-      - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - uses: actions/checkout@v4
         with:
           path: meta-stm32mp1
       - uses: actions/checkout@v4
         with:
           repository: arifbalik/meta-stm32mp1-bsp
-          ref: ${{ env.BSP_BRANCH }}
+          ref: ${{ github.ref_name }}
           path: meta-stm32mp1-bsp
-      - run: pip install kas
       - name: Use this checkout of meta-stm32mp1
         run: |
           cat > meta-stm32mp1-bsp/kas/local.yml << 'EOF'
@@ -75,4 +76,9 @@ jobs:
               path: meta-stm32mp1
           EOF
       - name: Build TF-A, OP-TEE and U-Boot
-        run: KAS_MACHINE=${{ matrix.machine }} kas-container build --target trusted-firmware-a "$KAS_FILES"
+        run: |
+          KAS_MACHINE=${{ matrix.machine }} flock "$HOME/.cache/stm32mp1-ci.lock" \
+            kas-container build --target trusted-firmware-a "$KAS_FILES"
+      - name: Clean up
+        if: always()
+        run: rm -rf build/tmp-*
