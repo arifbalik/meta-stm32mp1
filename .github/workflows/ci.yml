@@ -82,15 +82,19 @@ jobs:
               DISTROOVERRIDES:append = ":dev:cve"
             cve-recipes: |
               INHERIT += "sbom-cve-check-recipe"
+              # debug info, so the kernel's build SPDX lists its compiled sources (CONFIG_DEBUG_KERNEL and
+              # CONFIG_DEBUG_INFO only); the pages count kernel CVEs in code that is not compiled as ignored
+              KERNEL_EXTRA_FEATURES:append = " features/debug/debug-kernel.scc"
           EOF
       - name: CVE check of TF-A, OP-TEE, U-Boot and Linux
         run: |
-          flock "$HOME/.cache/stm32mp1-ci.lock" kas-container shell "$KAS_FILES" -c \
-            'bitbake -c sbom_cve_check_recipe trusted-firmware-a optee-os u-boot linux-yocto'
+          flock "$HOME/.cache/stm32mp1-ci.lock" kas-container shell "$KAS_FILES" -c '
+            bitbake trusted-firmware-a optee-os u-boot linux-yocto &&
+            bitbake -c sbom_cve_check_recipe trusted-firmware-a optee-os u-boot linux-yocto'
       - name: Write the CVE pages and badges
         run: |
           mkdir -p cve-pages
-          python3 meta-stm32mp1/.github/scripts/cve_pages.py build/tmp-blacksail/deploy/images/stm32mp135f-dk cve-pages
+          python3 -B meta-stm32mp1/.github/scripts/cve_pages.py build/tmp-blacksail/deploy stm32mp135f-dk cve-pages
       - name: Publish the reports on the gh-pages branch
         working-directory: meta-stm32mp1
         run: |
