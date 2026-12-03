@@ -1,6 +1,15 @@
 # meta-stm32mp1
 
+[![CI](https://github.com/arifbalik/meta-stm32mp1/actions/workflows/ci.yml/badge.svg?branch=blacksail)](https://github.com/arifbalik/meta-stm32mp1/actions/workflows/ci.yml)
+[![Unpatched CVEs in the reference image](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Farifbalik%2Fmeta-stm32mp1-bsp%2Fbadges%2Fcve.json)](https://github.com/arifbalik/meta-stm32mp1-bsp/actions/workflows/ci.yml)
+[![Yocto Project 6.1 blacksail](https://img.shields.io/badge/Yocto_Project-6.1_blacksail-2a7ab0)](https://docs.yoctoproject.org)
+[![STM32MP13x and STM32MP15x](https://img.shields.io/badge/SoC-STM32MP13x_%7C_STM32MP15x-03234b)](#soc-coverage)
+[![Upstream sources only](https://img.shields.io/badge/sources-upstream_only-2ea44f)](#dependencies)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](COPYING.MIT)
+
 STM32MP1 support for the Yocto Project, built entirely from upstream sources.
+
+![An STM32MP135F-DK booting from its SD card, from TF-A BL2 through OP-TEE and U-Boot to the Linux login prompt](docs/media/boot.gif)
 
 meta-stm32mp1 builds the boot chain and kernel for STMicroelectronics' STM32MP13x and STM32MP15x SoCs without
 vendor layers or forks: TF-A and OP-TEE come from meta-arm, U-Boot and linux-yocto from OpenEmbedded-Core.
@@ -9,18 +18,9 @@ This layer has no recipes and no machines of its own. It ships bbappends that ap
 SoC include files, a kernel configuration fragment and image layouts. Boards come from a board layer, such as
 [meta-stm32mp1-bsp], which has ST's kits and takes other boards too.
 
-```mermaid
-flowchart LR
-    rom([Boot ROM]) --> bl2[TF-A BL2] --> fip --> linux[Linux]
-    subgraph fip [FIP]
-        direction TB
-        optee["OP-TEE (BL32)"] --> uboot["U-Boot (BL33)"]
-    end
-```
-
-BL2 loads the FIP, which holds OP-TEE, U-Boot and U-Boot's device tree. OP-TEE runs the secure world. With
-device trees that use SCMI, as the MP13 trees and the MP15 `-scmi` trees do, OP-TEE is also the SCMI server for
-clocks, resets and regulators. U-Boot boots Linux from `/boot/extlinux/extlinux.conf`, or, with a signed kernel,
+The boot ROM loads TF-A BL2, and BL2 loads the FIP, which holds OP-TEE, U-Boot and U-Boot's device tree. OP-TEE
+runs the secure world. With device trees that use SCMI, as the MP13 trees and the MP15 `-scmi` trees do, OP-TEE is
+also the SCMI server for clocks, resets and regulators. U-Boot boots Linux from `/boot/extlinux/extlinux.conf`, or, with a signed kernel,
 from the FIT image `/boot/fitImage`.
 
 ## Features
