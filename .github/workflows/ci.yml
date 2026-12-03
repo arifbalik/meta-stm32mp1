@@ -1,8 +1,8 @@
 # yocto-check-layer on this layer, and on blacksail a CVE check of the recipes it builds: TF-A, OP-TEE, U-Boot and
 # Linux. This layer has no machines, so the jobs use meta-stm32mp1-bsp's kas file of the same branch (machine
 # stm32mp135f-dk), with this checkout in place of the meta-stm32mp1 commit that kas file names. The CVE reports go to
-# GitHub Pages: a page per recipe, the raw reports and the README's badges. Board and image builds run in
-# meta-stm32mp1-bsp's CI.
+# the gh-pages branch, which GitHub Pages serves: a page per recipe, the raw reports and the README's badges. Board
+# and image builds run in meta-stm32mp1-bsp's CI.
 #
 # The jobs run on the maintainer's machine (a self-hosted runner with the label stm32mp1-ci), with its download
 # and shared state directories (DL_DIR, SSTATE_DIR in the runner's environment). There is no pull_request trigger:
@@ -58,12 +58,7 @@ jobs:
     if: github.ref_name == 'blacksail'
     runs-on: [self-hosted, stm32mp1-ci]
     permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -97,11 +92,22 @@ jobs:
         run: |
           mkdir -p cve-pages
           python3 meta-stm32mp1/.github/scripts/cve_pages.py build/tmp-blacksail/deploy/images/stm32mp135f-dk cve-pages
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: cve-pages
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish the reports on the gh-pages branch
+        working-directory: meta-stm32mp1
+        run: |
+          git fetch -q origin gh-pages
+          git worktree add -B gh-pages ../gh-pages FETCH_HEAD
+          cd ../gh-pages
+          git rm -rq --ignore-unmatch .
+          cp -r ../cve-pages/. .
+          touch .nojekyll
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -q -m "chore(pages): update the CVE reports"
+            git push -q origin gh-pages
+          fi
       - name: Clean up
         if: always()
-        run: rm -rf build/tmp-* cve-pages
+        run: |
+          git -C meta-stm32mp1 worktree remove --force ../gh-pages || true
+          rm -rf build/tmp-* cve-pages gh-pages
