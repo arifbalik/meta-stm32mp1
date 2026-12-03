@@ -1,7 +1,6 @@
 # meta-stm32mp1
 
 [![CI](https://github.com/arifbalik/meta-stm32mp1/actions/workflows/ci.yml/badge.svg?branch=blacksail)](https://github.com/arifbalik/meta-stm32mp1/actions/workflows/ci.yml)
-[![Unpatched CVEs in the reference image](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Farifbalik%2Fmeta-stm32mp1-bsp%2Fbadges%2Fcve.json)](https://github.com/arifbalik/meta-stm32mp1-bsp/actions/workflows/ci.yml)
 [![Yocto Project 6.1 blacksail](https://img.shields.io/badge/Yocto_Project-6.1_blacksail-2a7ab0)](https://docs.yoctoproject.org)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](COPYING.MIT)
 
