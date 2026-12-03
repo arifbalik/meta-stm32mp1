@@ -1,0 +1,10 @@
+[
+{"id": "CVE-2016-10319", "status": "Patched", "detail": "version-not-in-range", "score": "5.9"},
+{"id": "CVE-2017-15031", "status": "Patched", "detail": "fixed-version: Fixed from version >2.1", "score": "7.5"},
+{"id": "CVE-2017-7563", "status": "Patched", "detail": "fixed-version: Fixed from version >1.3", "score": "8.1"},
+{"id": "CVE-2017-7564", "status": "Patched", "detail": "fixed-version: Fixed from version >1.3", "score": "7.5"},
+{"id": "CVE-2017-9607", "status": "Patched", "detail": "fixed-version: Fixed from version >1.3", "score": "7.0"},
+{"id": "CVE-2018-19440", "status": "Patched", "detail": "fixed-version: Fixed from version >2.0", "score": "5.3"},
+{"id": "CVE-2022-47630", "status": "Patched", "detail": "fixed-version: Fixed from version >2.8", "score": "7.4"},
+{"id": "CVE-2023-31339", "status": "Patched", "detail": "fixed-version: Fixed from version 2.10.1", "score": "5.8"}
+]
