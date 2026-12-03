@@ -166,10 +166,7 @@ Keep to the rules of this layer:
 
 ## Security
 
-Report vulnerabilities privately by email to the maintainer, arifbalik <arifbalik@outlook.com>. Include the
-affected files and branch and how to reproduce the issue, and do not open a public issue or send a public patch
-before you have an answer. Vulnerabilities in TF-A, OP-TEE, U-Boot, Linux or OpenEmbedded itself go to those
-projects, following their own security policies.
+Report vulnerabilities privately by email to the maintainer, see [SECURITY.md](SECURITY.md).
 
 ## License
 
