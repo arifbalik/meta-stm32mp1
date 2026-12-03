@@ -74,7 +74,16 @@ dd if=tf-a-<TF-A dt>-emmc.stm32 of=/dev/mmcblkNboot1 conv=fsync
 
 ## How the boot stages find their partitions
 
-This applies to the SD card and the eMMC.
+This applies to the SD card and the eMMC. Each stage loads the next one:
+
+```mermaid
+flowchart LR
+    rom([Boot ROM]) --> bl2[TF-A BL2] --> fip --> linux[Linux]
+    subgraph fip [FIP]
+        direction TB
+        optee["OP-TEE (BL32)"] --> uboot["U-Boot (BL33)"]
+    end
+```
 
 BL2 looks for a partition with TF-A's FIP type GUID (`19d5df83-11b0-457b-be2c-7559c13142a5`) first, and for one
 named `fip` second. The `fip` partition has both.
