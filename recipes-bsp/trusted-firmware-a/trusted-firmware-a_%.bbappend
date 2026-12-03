@@ -21,6 +21,15 @@ EXTRA_OEMAKE:append:stm32mp1 = " \
 # for this platform) and BL2 verifies them, on MP13 in the PKA and HASH hardware
 EXTRA_OEMAKE:append:stm32mp1 = "${@' TRUSTED_BOARD_BOOT=1 GENERATE_COT=1' if d.getVar('STM32MP_TRUSTED_BOARD_BOOT') == '1' else ''}"
 EXTRA_OEMAKE:append:stm32mp1 = "${@' ROT_KEY=${STM32MP_ROT_KEY}' if d.getVar('STM32MP_TRUSTED_BOARD_BOOT') == '1' and d.getVar('STM32MP_ROT_KEY') else ''}"
+# without STM32MP_ROT_KEY, TF-A makes a new root key in every build, and a board whose OTP holds the hash of one
+# build's key does not boot the next build. Said once at parse time, not again in every task's worker.
+python () {
+    if d.getVar('BB_WORKERCONTEXT') == '1':
+        return
+    if d.getVar('STM32MP_TRUSTED_BOARD_BOOT') == '1' and not d.getVar('STM32MP_ROT_KEY'):
+        bb.warn("STM32MP_TRUSTED_BOARD_BOOT is 1 but STM32MP_ROT_KEY is not set: TF-A signs this build with a new "
+                "root key. Do not fuse its hash: the next build has another key and will not boot on that board.")
+}
 EXTRA_OEMAKE:append:stm32mp13 = " STM32MP13=1"
 EXTRA_OEMAKE:append:stm32mp15 = " STM32MP15=1 BL32_EXTRA2=${RECIPE_SYSROOT}${nonarch_base_libdir}/firmware/tee-pageable_v2.bin"
 
