@@ -29,7 +29,15 @@ jobs:
           path: meta-stm32mp1-bsp
       - run: pip install kas
       - name: Use this checkout of meta-stm32mp1
-        run: printf 'header:\n  version: 20\nrepos:\n  meta-stm32mp1:\n    url: null\n    path: meta-stm32mp1\n' > meta-stm32mp1-bsp/kas/local.yml
+        run: |
+          cat > meta-stm32mp1-bsp/kas/local.yml << 'EOF'
+          header:
+            version: 20
+          repos:
+            meta-stm32mp1:
+              url: null
+              path: meta-stm32mp1
+          EOF
       - name: yocto-check-layer
         run: |
           kas-container shell "$KAS_FILES" -c '
@@ -57,6 +65,14 @@ jobs:
           path: meta-stm32mp1-bsp
       - run: pip install kas
       - name: Use this checkout of meta-stm32mp1
-        run: printf 'header:\n  version: 20\nrepos:\n  meta-stm32mp1:\n    url: null\n    path: meta-stm32mp1\n' > meta-stm32mp1-bsp/kas/local.yml
+        run: |
+          cat > meta-stm32mp1-bsp/kas/local.yml << 'EOF'
+          header:
+            version: 20
+          repos:
+            meta-stm32mp1:
+              url: null
+              path: meta-stm32mp1
+          EOF
       - name: Build TF-A, OP-TEE and U-Boot
         run: KAS_MACHINE=${{ matrix.machine }} kas-container build --target trusted-firmware-a "$KAS_FILES"
