@@ -11,10 +11,13 @@
 name: CI
 
 # master runs only on demand (gh workflow run CI --ref master): it follows the upstream master branches, which do
-# not always parse together
+# not always parse together. Every Monday the CVE check runs again on blacksail alone: the CVE data changes without
+# a push.
 on:
   push:
     branches: [blacksail]
+  schedule:
+    - cron: '0 3 * * 1'
   workflow_dispatch:
 
 env:
@@ -23,6 +26,7 @@ env:
 
 jobs:
   check-layer:
+    if: github.event_name != 'schedule'
     runs-on: [self-hosted, stm32mp1-ci]
     steps:
       - uses: actions/checkout@v4
