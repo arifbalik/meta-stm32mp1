@@ -3,11 +3,6 @@
 # stm32mp135f-dk), with this checkout in place of the meta-stm32mp1 commit that kas file names. The CVE reports go to
 # the gh-pages branch, which GitHub Pages serves: a page per recipe, the raw reports and the README's badges. Board
 # and image builds run in meta-stm32mp1-bsp's CI.
-#
-# The jobs run on the maintainer's machine (a self-hosted runner with the label stm32mp1-ci), with its download
-# and shared state directories (DL_DIR, SSTATE_DIR in the runner's environment). There is no pull_request trigger:
-# on a public repository it would run anyone's code on that machine. The jobs take turns with meta-stm32mp1-bsp's
-# builds through one lock file, and remove their output when they end.
 name: CI
 
 # master runs only on demand (gh workflow run CI --ref master): it follows the upstream master branches, which do
@@ -16,6 +11,7 @@ name: CI
 on:
   push:
     branches: [blacksail]
+  pull_request:
   schedule:
     - cron: '0 3 * * 1'
   workflow_dispatch:
@@ -23,11 +19,12 @@ on:
 env:
   KAS_WORK_DIR: ${{ github.workspace }}
   KAS_FILES: meta-stm32mp1-bsp/kas/stm32mp135f-dk.yml:meta-stm32mp1-bsp/kas/local.yml
+  BSP_BRANCH: ${{ github.base_ref || github.ref_name }}
 
 jobs:
   check-layer:
     if: github.event_name != 'schedule'
-    runs-on: [self-hosted, stm32mp1-ci]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,8 +32,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: arifbalik/meta-stm32mp1-bsp
-          ref: ${{ github.ref_name }}
+          ref: ${{ env.BSP_BRANCH }}
           path: meta-stm32mp1-bsp
+      - run: pip install kas
       - name: Use this checkout of meta-stm32mp1
         run: |
           cat > meta-stm32mp1-bsp/kas/local.yml << 'EOF'
@@ -49,29 +47,29 @@ jobs:
           EOF
       - name: yocto-check-layer
         run: |
-          flock "$HOME/.cache/stm32mp1-ci.lock" kas-container shell "$KAS_FILES" -c '
+          kas-container shell "$KAS_FILES" -c '
             . /work/openembedded-core/oe-init-build-env /work/check-layer > /dev/null &&
             yocto-check-layer --no-auto-dependency \
               --dependency /work/meta-arm/meta-arm-toolchain /work/meta-arm/meta-arm \
               -- /work/meta-stm32mp1'
-      - name: Clean up
-        if: always()
-        run: rm -rf check-layer
 
   cve:
     if: github.ref_name == 'blacksail'
-    runs-on: [self-hosted, stm32mp1-ci]
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - uses: actions/checkout@v4
         with:
           path: meta-stm32mp1
       - uses: actions/checkout@v4
         with:
           repository: arifbalik/meta-stm32mp1-bsp
-          ref: ${{ github.ref_name }}
+          ref: ${{ env.BSP_BRANCH }}
           path: meta-stm32mp1-bsp
+      - run: pip install kas
       - name: Use this checkout of meta-stm32mp1, with the CVE check
         run: |
           cat > meta-stm32mp1-bsp/kas/local.yml << 'EOF'
@@ -92,7 +90,7 @@ jobs:
           EOF
       - name: CVE check of TF-A, OP-TEE, U-Boot and Linux
         run: |
-          flock "$HOME/.cache/stm32mp1-ci.lock" kas-container shell "$KAS_FILES" -c '
+          kas-container shell "$KAS_FILES" -c '
             bitbake trusted-firmware-a optee-os u-boot linux-yocto &&
             bitbake -c sbom_cve_check_recipe trusted-firmware-a optee-os u-boot linux-yocto'
       - name: Write the CVE pages and badges
@@ -113,8 +111,3 @@ jobs:
             git commit -q -m "chore(pages): update the CVE reports"
             git push -q origin gh-pages
           fi
-      - name: Clean up
-        if: always()
-        run: |
-          git -C meta-stm32mp1 worktree remove --force ../gh-pages || true
-          rm -rf build/tmp-* cve-pages gh-pages
