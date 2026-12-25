@@ -54,7 +54,7 @@ jobs:
               -- /work/meta-stm32mp1'
 
   cve:
-    if: github.ref_name == 'blacksail'
+    if: github.ref_name == 'blacksail' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -82,6 +82,10 @@ jobs:
           local_conf_header:
             options: |
               DISTROOVERRIDES:append = ":dev:cve"
+            ci-mirrors: |
+              PREMIRRORS:prepend = " \
+                  git://.*/.* https://downloads.yoctoproject.org/mirror/sources/ \n \
+                  https?://.*/.* https://downloads.yoctoproject.org/mirror/sources/ \n"
             cve-recipes: |
               INHERIT += "sbom-cve-check-recipe"
               # debug info, so the kernel's build SPDX lists its compiled sources (CONFIG_DEBUG_KERNEL and
